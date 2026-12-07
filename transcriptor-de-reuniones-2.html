@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Transcriptor de Reuniones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Public+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F6F3ED; --surface:#FFFFFF; --surface2:#EFEAE0; --ink:#1C2321; --muted:#5C6660;
+    --line:#DDD6C8; --accent:#0F766E; --accent-ink:#FFFFFF; --rec:#C81E1E; --rec-bg:#FDECEC;
+    --warn-bg:#FFF4D6; --warn-ink:#7A5A00; --err-bg:#FDECEC; --err-ink:#8B1A1A;
+    --radius:18px; --shadow:0 10px 30px rgba(28,35,33,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#121614; --surface:#1B201E; --surface2:#242A27; --ink:#EDF2EF; --muted:#A7B3AC;
+      --line:#333B37; --accent:#2DD4BF; --accent-ink:#06231F; --rec:#F87171; --rec-bg:#3A1D1D;
+      --warn-bg:#3A3112; --warn-ink:#FDE68A; --err-bg:#3A1D1D; --err-ink:#FCA5A5;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Public Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+  button,[role="button"],select,input,textarea{font:inherit}
+  button,select,input[type="text"]{min-height:44px}
+  a{color:var(--accent)}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 16px 56px}
+  /* Header */
+  .eyebrow{font-size:.78rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:6px 0 6px}
+  h1{font-family:"Fraunces",serif;font-weight:900;font-size:clamp(1.9rem,6vw,2.9rem);line-height:1.05;margin:0 0 10px;letter-spacing:-.01em}
+  .lede{color:var(--muted);font-size:1.02rem;margin:0 0 18px;max-width:62ch}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+  .chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:.83rem;font-weight:600}
+  /* Cards */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+  .card h2{margin:0 0 4px;font-size:1.15rem}
+  .card .sub{color:var(--muted);font-size:.92rem;margin:0 0 16px}
+  /* Recorder */
+  .rec-top{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+  .rec-btn{width:92px;height:92px;border-radius:50%;border:none;cursor:pointer;background:var(--rec);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:0 0 auto;box-shadow:0 8px 22px rgba(200,30,30,.35)}
+  .rec-btn:active{transform:scale(.97)}
+  .rec-btn .dot{width:26px;height:26px;border-radius:50%;background:#fff}
+  .rec-btn.recording .dot{border-radius:6px;animation:pulse 1.2s infinite}
+  .rec-btn small{font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+  @media (prefers-reduced-motion: reduce){.rec-btn.recording .dot{animation:none}}
+  .rec-meta{flex:1;min-width:200px}
+  .timer{font-family:"JetBrains Mono",monospace;font-size:2rem;font-weight:600;line-height:1}
+  .status{font-weight:700;margin-top:4px}
+  .status .live{color:var(--rec)}
+  .counts{color:var(--muted);font-size:.9rem;margin-top:2px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .btn{border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:10px 16px;font-weight:700;cursor:pointer;min-height:44px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.danger{color:var(--rec);border-color:var(--rec)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:active{transform:translateY(1px)}
+  label.flabel{display:block;font-weight:700;font-size:.88rem;margin:14px 0 6px}
+  input[type="text"],select,textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:10px 12px}
+  textarea{line-height:1.6}
+  .live-box{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:16px;min-height:150px;margin-top:16px;font-size:1.02rem;white-space:pre-wrap;word-break:break-word}
+  .live-box .interim{color:var(--muted);font-style:italic}
+  .live-box .empty{color:var(--muted)}
+  .alert{border-radius:12px;padding:12px 14px;font-size:.93rem;margin-top:14px;display:none}
+  .alert.show{display:block}
+  .alert.err{background:var(--err-bg);color:var(--err-ink)}
+  .alert.warn{background:var(--warn-bg);color:var(--warn-ink)}
+  .alert ul{margin:6px 0 0;padding-left:18px}
+  /* Meetings list */
+  .meet{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:var(--surface)}
+  .meet h3{margin:0 0 2px;font-size:1.02rem}
+  .meet .meta{color:var(--muted);font-size:.85rem}
+  .meet .preview{color:var(--muted);font-size:.92rem;margin:8px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .meet .row{margin-top:10px}
+  .meet .btn{padding:8px 12px;min-height:40px;font-size:.9rem}
+  .empty-list{color:var(--muted);text-align:center;padding:22px 10px;border:1px dashed var(--line);border-radius:14px}
+  /* Detail */
+  #detailCard{display:none}
+  #detailCard.open{display:block}
+  .grid2{display:grid;grid-template-columns:1fr;gap:0}
+  @media(min-width:680px){.grid2{grid-template-columns:1fr 1fr;gap:0 16px}}
+  .tips{display:grid;gap:10px}
+  @media(min-width:680px){.tips{grid-template-columns:1fr 1fr}}
+  .tip{background:var(--surface2);border-radius:12px;padding:12px 14px;font-size:.92rem}
+  .tip strong{display:block;margin-bottom:2px}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:999px;font-weight:700;font-size:.92rem;opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;max-width:92vw;text-align:center}
+  .toast.show{opacity:1}
+  footer{color:var(--muted);font-size:.85rem;text-align:center;margin-top:8px}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="eyebrow">Uso personal · En español</p>
+  <h1>Transcriptor de Reuniones</h1>
+  <p class="lede">Deja el teléfono o la computadora sobre la mesa, toca grabar y todo lo que se hable en la reunión se escribe en vivo. Al terminar, la transcripción queda guardada en este dispositivo para revisarla, copiarla o descargarla.</p>
+  <div class="chips">
+    <span class="chip">🎙️ Transcripción en vivo</span>
+    <span class="chip">🔒 Se guarda solo en tu dispositivo</span>
+    <span class="chip">Sin costo por minuto</span>
+  </div>
+
+  <!-- RECORDER -->
+  <section class="card" aria-label="Grabadora">
+    <h2>Grabar una reunión</h2>
+    <p class="sub">Funciona mejor en <strong>Chrome</strong> o <strong>Edge</strong>. La primera vez, el navegador te pedirá permiso para usar el micrófono: elige «Permitir».</p>
+
+    <div class="rec-top">
+      <button class="rec-btn" id="btnRecord" type="button" aria-label="Grabar o detener">
+        <span class="dot"></span><small id="recBtnLabel">Grabar</small>
+      </button>
+      <div class="rec-meta">
+        <div class="timer" id="timer">00:00:00</div>
+        <div class="status" id="status">Listo para grabar</div>
+        <div class="counts"><span id="wordCount">0 palabras</span> · <span id="segCount">0 intervenciones</span></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="btnPause" type="button" disabled>⏸ Pausar</button>
+      <button class="btn primary" id="btnSave" type="button" disabled>Guardar reunión</button>
+      <button class="btn danger" id="btnDiscard" type="button" disabled>Descartar</button>
+    </div>
+
+    <div class="alert err" id="alertErr" role="alert"></div>
+    <div class="alert warn" id="alertWarn" role="alert"></div>
+
+    <label class="flabel" for="inputTitle">Título de la reunión</label>
+    <input type="text" id="inputTitle" placeholder="Ej.: Reunión de equipo — lunes" autocomplete="off" />
+
+    <label class="flabel" for="selectLang">Idioma de la transcripción</label>
+    <select id="selectLang">
+      <option value="es-ES" selected>Español (general)</option>
+      <option value="es-MX">Español (México)</option>
+      <option value="es-CO">Español (Colombia)</option>
+      <option value="es-AR">Español (Argentina)</option>
+      <option value="es-CL">Español (Chile)</option>
+      <option value="es-PE">Español (Perú)</option>
+    </select>
+
+    <label class="flabel">Transcripción en vivo</label>
+    <div class="live-box" id="liveBox"><span class="empty">Aquí aparecerá, palabra por palabra, todo lo que se hable…</span></div>
+  </section>
+
+  <!-- DETAIL -->
+  <section class="card" id="detailCard" aria-label="Detalle de reunión">
+    <h2 id="detailTitle">Reunión</h2>
+    <p class="sub" id="detailMeta"></p>
+    <label class="flabel" for="detailText">Transcripción (puedes corregirla)</label>
+    <textarea id="detailText" rows="12"></textarea>
+    <div class="grid2">
+      <div>
+        <label class="flabel" for="detailSummary">Resumen</label>
+        <textarea id="detailSummary" rows="4" placeholder="Los puntos clave de la reunión…"></textarea>
+      </div>
+      <div>
+        <label class="flabel" for="detailAgreements">Acuerdos y tareas</label>
+        <textarea id="detailAgreements" rows="4" placeholder="Ej.: María envía el informe el viernes…"></textarea>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="btnDetailSave" type="button">Guardar cambios</button>
+      <button class="btn" id="btnDetailCopy" type="button">Copiar todo</button>
+      <button class="btn" id="btnDetailDownload" type="button">Descargar .txt</button>
+      <button class="btn" id="btnDetailClose" type="button">Cerrar</button>
+    </div>
+    <p class="sub" style="margin-top:12px">¿Quieres el resumen hecho por Sofi? Copia la transcripción y pégasela en el chat pidiendo «resumen con acuerdos y tareas».</p>
+  </section>
+
+  <!-- LIST -->
+  <section class="card" aria-label="Mis reuniones">
+    <h2>Mis reuniones</h2>
+    <p class="sub">Guardadas en el almacenamiento de este navegador, en este dispositivo. Si borras los datos del navegador, se pierden: descarga las importantes como .txt.</p>
+    <div id="meetList"></div>
+  </section>
+
+  <!-- TIPS -->
+  <section class="card" aria-label="Consejos">
+    <h2>Para que transcriba bien</h2>
+    <p class="sub">La precisión depende del ambiente y de la cercanía del micrófono.</p>
+    <div class="tips">
+      <div class="tip"><strong>📍 Pon el equipo al centro</strong>Deja el teléfono o la laptop en el centro de la mesa, cerca de quienes hablan.</div>
+      <div class="tip"><strong>🔇 Reduce el ruido</strong>Cierra puertas y ventanas y apaga la TV o música de fondo si puedes.</div>
+      <div class="tip"><strong>🗣️ Hablen de a uno</strong>Si dos personas hablan a la vez, parte del texto se pierde o se mezcla.</div>
+      <div class="tip"><strong>🌐 Necesitas internet</strong>El reconocimiento de voz del navegador procesa el audio en línea mientras grabas.</div>
+    </div>
+  </section>
+
+  <footer>La transcripción la hace el reconocimiento de voz de tu navegador, que procesa el audio en línea mientras grabas. El texto resultante se guarda únicamente en este navegador, en tu dispositivo.</footer>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+  var LS_KEY = "transcriptor_reuniones_v1";
+
+  // ---------- State ----------
+  var recognition = null;
+  var isRecording = false;
+  var isPaused = false;
+  var shouldRestart = false;
+  var finalText = "";
+  var segments = 0;
+  var startStamp = null;      // Date.now() when current run started (adjusted)
+  var elapsedBefore = 0;      // ms accumulated before pause
+  var timerInt = null;
+  var currentId = null;       // meeting open in detail
+
+  // ---------- Elements ----------
+  function $(id){ return document.getElementById(id); }
+  var btnRecord=$("btnRecord"), recBtnLabel=$("recBtnLabel"), btnPause=$("btnPause"),
+      btnSave=$("btnSave"), btnDiscard=$("btnDiscard"), timerEl=$("timer"),
+      statusEl=$("status"), wordCountEl=$("wordCount"), segCountEl=$("segCount"),
+      liveBox=$("liveBox"), inputTitle=$("inputTitle"), selectLang=$("selectLang"),
+      alertErr=$("alertErr"), alertWarn=$("alertWarn"), meetList=$("meetList"),
+      detailCard=$("detailCard"), toast=$("toast");
+
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+  // ---------- Helpers ----------
+  function toastMsg(msg){
+    toast.textContent = msg; toast.classList.add("show");
+    setTimeout(function(){ toast.classList.remove("show"); }, 2600);
+  }
+  function fmtTime(ms){
+    var s = Math.floor(ms/1000);
+    var h = Math.floor(s/3600), m = Math.floor((s%3600)/60), ss = s%60;
+    function p(n){ return (n<10?"0":"")+n; }
+    return p(h)+":"+p(m)+":"+p(ss);
+  }
+  function fmtDur(ms){ return fmtTime(ms); }
+  function countWords(t){ var m = (t||"").trim().match(/\S+/g); return m ? m.length : 0; }
+  function esc(s){
+    return String(s==null?"":s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function loadMeetings(){
+    try{ var raw = localStorage.getItem(LS_KEY); var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr)?arr:[]; }
+    catch(e){ return []; }
+  }
+  function saveMeetings(arr){
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(arr)); }
+    catch(e){ showErr("No se pudo guardar en este dispositivo (almacenamiento lleno o bloqueado). Descarga la transcripción como .txt para no perderla."); }
+  }
+  function showErr(html){ alertErr.innerHTML = html; alertErr.classList.add("show"); }
+  function hideErr(){ alertErr.classList.remove("show"); alertErr.innerHTML=""; }
+  function showWarn(html){ alertWarn.innerHTML = html; alertWarn.classList.add("show"); }
+  function hideWarn(){ alertWarn.classList.remove("show"); alertWarn.innerHTML=""; }
+
+  function micHelpHTML(){
+    return "<strong>El micrófono está bloqueado en esta página.</strong> Para permitirlo:" +
+      "<ul><li>Toca el candado 🔒 (o el ícono de ajustes) junto a la dirección de la página, arriba.</li>" +
+      "<li>Busca «Micrófono» y elige <strong>Permitir</strong>.</li>" +
+      "<li>Recarga la página y vuelve a tocar Grabar.</li></ul>" +
+      "Si estás dentro de la app de Muse y no aparece la opción, abre esta misma página directamente en <strong>Chrome</strong> o <strong>Edge</strong>.";
+  }
+
+  // ---------- Live box ----------
+  function renderLive(interim){
+    if(!finalText && !interim){
+      liveBox.innerHTML = '<span class="empty">Aquí aparecerá, palabra por palabra, todo lo que se hable…</span>';
+    } else {
+      liveBox.innerHTML = esc(finalText) + (interim ? ' <span class="interim">'+esc(interim)+'</span>' : '');
+      liveBox.scrollTop = liveBox.scrollHeight;
+    }
+    wordCountEl.textContent = countWords(finalText + " " + (interim||"")) + " palabras";
+    segCountEl.textContent = segments + " intervenciones";
+  }
+
+  // ---------- Timer ----------
+  function currentElapsed(){
+    if(!startStamp) return elapsedBefore;
+    return elapsedBefore + (Date.now() - startStamp);
+  }
+  function tick(){ timerEl.textContent = fmtTime(currentElapsed()); }
+  function startTimer(){ tick(); timerInt = setInterval(tick, 500); }
+  function stopTimer(){ if(timerInt){ clearInterval(timerInt); timerInt=null; } tick(); }
+
+  // ---------- Recognition ----------
+  function buildRecognition(){
+    var r = new SR();
+    r.continuous = true;
+    r.interimResults = true;
+    r.lang = selectLang.value;
+    r.maxAlternatives = 1;
+
+    r.onresult = function(ev){
+      var interim = "";
+      for(var i = ev.resultIndex; i < ev.results.length; i++){
+        var res = ev.results[i];
+        var txt = res[0] ? res[0].transcript : "";
+        if(res.isFinal){
+          var clean = txt.trim();
+          if(clean){
+            finalText += (finalText && !/\s$/.test(finalText) ? " " : "") + clean;
+            if(!/[.!?…]$/.test(finalText)) finalText += ".";
+            finalText += " ";
+            segments++;
+          }
+        } else {
+          interim += txt;
+        }
+      }
+      renderLive(interim);
+      updateSaveButtons();
+    };
+
+    r.onerror = function(ev){
+      if(ev.error === "not-allowed" || ev.error === "service-not-allowed"){
+        shouldRestart = false;
+        stopRecordingUI();
+        showErr(micHelpHTML());
+      } else if(ev.error === "no-speech"){
+        // silencio prolongado: se ignora, onend reinicia
+      } else if(ev.error === "audio-capture"){
+        shouldRestart = false;
+        stopRecordingUI();
+        showErr("<strong>No se encontró un micrófono disponible.</strong> Revisa que el equipo tenga micrófono y que ninguna otra app lo esté usando, y vuelve a intentarlo.");
+      } else if(ev.error === "network"){
+        showWarn("<strong>Problema de conexión.</strong> La transcripción necesita internet; revisa tu conexión. Sigo intentando…");
+      } else if(ev.error === "aborted"){
+        // detención intencional
+      } else {
+        showWarn("Hubo un corte en el reconocimiento ("+esc(ev.error)+"). Sigo intentando retomar automáticamente…");
+      }
+    };
+
+    r.onend = function(){
+      if(shouldRestart && !isPaused){
+        try{ r.start(); }catch(e){ /* ya arrancó */ }
+      }
+    };
+    return r;
+  }
+
+  function updateSaveButtons(){
+    var hasText = finalText.trim().length > 0;
+    btnSave.disabled = !(hasText && !isRecording);
+    btnDiscard.disabled = !(hasText || isRecording);
+    btnPause.disabled = !isRecording;
+  }
+
+  function setStatusRecording(){
+    statusEl.innerHTML = isPaused ? "En pausa" : '<span class="live">● Grabando…</span> habla con normalidad';
+  }
+
+  function startRecording(){
+    hideErr(); hideWarn();
+    if(!SR){
+      showErr("<strong>Este navegador no puede transcribir en vivo.</strong> Abre esta página en <strong>Google Chrome</strong> o <strong>Microsoft Edge</strong> (en el celular o la computadora) y vuelve a intentarlo. Safari y Firefox no incluyen este reconocimiento de voz.");
+      return;
+    }
+    // Pre-chequeo de micrófono para dar un mensaje claro si está bloqueado
+    var begin = function(){
+      recognition = buildRecognition();
+      shouldRestart = true;
+      isPaused = false;
+      try{
+        recognition.start();
+      }catch(e){
+        showErr(micHelpHTML());
+        return;
+      }
+      isRecording = true;
+      if(!startStamp){ startStamp = Date.now(); }
+      startTimer();
+      btnRecord.classList.add("recording");
+      recBtnLabel.textContent = "Detener";
+      btnPause.textContent = "⏸ Pausar";
+      setStatusRecording();
+      updateSaveButtons();
+    };
+    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+        stream.getTracks().forEach(function(t){ t.stop(); });
+        begin();
+      }).catch(function(){
+        showErr(micHelpHTML());
+      });
+    } else {
+      begin();
+    }
+  }
+
+  function stopRecordingUI(){
+    isRecording = false; isPaused = false; shouldRestart = false;
+    stopTimer();
+    btnRecord.classList.remove("recording");
+    recBtnLabel.textContent = "Grabar";
+    btnPause.textContent = "⏸ Pausar";
+    statusEl.textContent = finalText.trim() ? "Grabación detenida — revisa el texto y guarda la reunión" : "Listo para grabar";
+    updateSaveButtons();
+  }
+
+  function stopRecording(){
+    shouldRestart = false;
+    if(recognition){ try{ recognition.stop(); }catch(e){} }
+    // congela el tiempo transcurrido
+    elapsedBefore = currentElapsed();
+    startStamp = null;
+    stopRecordingUI();
+  }
+
+  function pauseToggle(){
+    if(!isRecording) return;
+    if(!isPaused){
+      isPaused = true;
+      shouldRestart = false;
+      if(recognition){ try{ recognition.stop(); }catch(e){} }
+      elapsedBefore = currentElapsed();
+      startStamp = null;
+      stopTimer();
+      btnPause.textContent = "▶ Reanudar";
+      setStatusRecording();
+    } else {
+      isPaused = false;
+      shouldRestart = true;
+      recognition = buildRecognition();
+      try{ recognition.start(); }catch(e){}
+      startStamp = Date.now();
+      startTimer();
+      btnPause.textContent = "⏸ Pausar";
+      setStatusRecording();
+    }
+  }
+
+  function resetSession(){
+    finalText = ""; segments = 0; elapsedBefore = 0; startStamp = null;
+    timerEl.textContent = "00:00:00";
+    inputTitle.value = "";
+    renderLive("");
+    hideErr(); hideWarn();
+    statusEl.textContent = "Listo para grabar";
+    updateSaveButtons();
+  }
+
+  // ---------- Events: recorder ----------
+  btnRecord.addEventListener("click", function(){
+    if(isRecording){ stopRecording(); } else { startRecording(); }
+  });
+  btnPause.addEventListener("click", pauseToggle);
+  var discardArmed = false, discardTimer = null;
+  btnDiscard.addEventListener("click", function(){
+    if(finalText.trim() && !discardArmed){
+      discardArmed = true;
+      btnDiscard.textContent = "¿Seguro? Toca de nuevo para descartar";
+      discardTimer = setTimeout(function(){ discardArmed=false; btnDiscard.textContent="Descartar"; }, 3500);
+      return;
+    }
+    if(discardTimer) clearTimeout(discardTimer);
+    discardArmed = false; btnDiscard.textContent = "Descartar";
+    if(isRecording) stopRecording();
+    resetSession();
+    toastMsg("Transcripción descartada");
+  });
+  btnSave.addEventListener("click", function(){
+    var text = finalText.trim();
+    if(!text) return;
+    var now = new Date();
+    var title = inputTitle.value.trim() || ("Reunión del " + now.toLocaleDateString("es",{day:"numeric",month:"long"}) + " — " + now.toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"}));
+    var meeting = {
+      id: "m" + now.getTime(),
+      title: title,
+      date: now.toISOString(),
+      durationMs: elapsedBefore,
+      text: text,
+      summary: "",
+      agreements: ""
+    };
+    var arr = loadMeetings();
+    arr.unshift(meeting);
+    saveMeetings(arr);
+    renderList();
+    resetSession();
+    openDetail(meeting.id);
+    toastMsg("Reunión guardada en este dispositivo ✓");
+  });
+  selectLang.addEventListener("change", function(){
+    if(isRecording){
+      showWarn("El idioma nuevo se aplicará en la próxima grabación.");
+    }
+  });
+
+  // ---------- List ----------
+  function renderList(){
+    var arr = loadMeetings();
+    if(!arr.length){
+      meetList.innerHTML = '<div class="empty-list">Todavía no tienes reuniones guardadas.<br>Graba la primera con el botón rojo de arriba. 🎙️</div>';
+      return;
+    }
+    meetList.innerHTML = "";
+    arr.forEach(function(m){
+      var d = new Date(m.date);
+      var dateStr = d.toLocaleDateString("es",{weekday:"short",day:"numeric",month:"short",year:"numeric"}) + " · " + d.toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"});
+      var div = document.createElement("div");
+      div.className = "meet";
+      div.innerHTML =
+        "<h3>"+esc(m.title)+"</h3>" +
+        '<div class="meta">'+esc(dateStr)+" · Duración "+esc(fmtDur(m.durationMs||0))+" · "+countWords(m.text)+" palabras</div>" +
+        (m.text ? '<p class="preview">'+esc(m.text)+"</p>" : "") +
+        '<div class="row">' +
+          '<button class="btn primary" data-act="open">Abrir</button>' +
+          '<button class="btn" data-act="copy">Copiar</button>' +
+          '<button class="btn" data-act="dl">Descargar .txt</button>' +
+          '<button class="btn danger" data-act="del">Eliminar</button>' +
+        "</div>";
+      div.querySelectorAll("button").forEach(function(b){
+        b.addEventListener("click", function(){
+          var act = b.getAttribute("data-act");
+          if(act==="open") openDetail(m.id);
+          if(act==="copy") copyText(buildFullText(m), "Transcripción copiada ✓");
+          if(act==="dl") downloadMeeting(m);
+          if(act==="del"){
+            if(b.getAttribute("data-armed") !== "1"){
+              b.setAttribute("data-armed","1");
+              b.textContent = "¿Seguro? Toca de nuevo";
+              setTimeout(function(){ b.setAttribute("data-armed","0"); b.textContent="Eliminar"; }, 3500);
+              return;
+            }
+            var a2 = loadMeetings().filter(function(x){ return x.id !== m.id; });
+            saveMeetings(a2);
+            if(currentId === m.id) closeDetail();
+            renderList();
+            toastMsg("Reunión eliminada");
+          }
+        });
+      });
+      meetList.appendChild(div);
+    });
+  }
+
+  function buildFullText(m){
+    var d = new Date(m.date);
+    var out = m.title + "\n" + d.toLocaleDateString("es",{day:"numeric",month:"long",year:"numeric"}) + " · Duración " + fmtDur(m.durationMs||0) + "\n\nTRANSCRIPCIÓN\n" + (m.text||"");
+    if(m.summary) out += "\n\nRESUMEN\n" + m.summary;
+    if(m.agreements) out += "\n\nACUERDOS Y TAREAS\n" + m.agreements;
+    return out;
+  }
+  function downloadMeeting(m){
+    var blob = new Blob([buildFullText(m)], {type:"text/plain;charset=utf-8"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = (m.title||"reunion").replace(/[^\wáéíóúñü -]+/gi,"").trim().replace(/\s+/g,"-").toLowerCase() + ".txt";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 800);
+  }
+  function copyText(text, okMsg){
+    function done(){ toastMsg(okMsg); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(function(){ fallback(); });
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position="fixed"; ta.style.opacity="0";
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); done(); }catch(e){ toastMsg("No se pudo copiar automáticamente"); }
+      ta.remove();
+    }
+  }
+
+  // ---------- Detail ----------
+  function openDetail(id){
+    var m = loadMeetings().filter(function(x){ return x.id===id; })[0];
+    if(!m) return;
+    currentId = id;
+    var d = new Date(m.date);
+    $("detailTitle").textContent = m.title;
+    $("detailMeta").textContent = d.toLocaleDateString("es",{weekday:"long",day:"numeric",month:"long",year:"numeric"}) + " · " + d.toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"}) + " · Duración " + fmtDur(m.durationMs||0) + " · " + countWords(m.text) + " palabras";
+    $("detailText").value = m.text || "";
+    $("detailSummary").value = m.summary || "";
+    $("detailAgreements").value = m.agreements || "";
+    detailCard.classList.add("open");
+    detailCard.scrollIntoView({behavior:"smooth", block:"start"});
+  }
+  function closeDetail(){ currentId = null; detailCard.classList.remove("open"); }
+  function currentDetailMeeting(){
+    return loadMeetings().filter(function(x){ return x.id===currentId; })[0] || null;
+  }
+  $("btnDetailSave").addEventListener("click", function(){
+    var arr = loadMeetings();
+    for(var i=0;i<arr.length;i++){
+      if(arr[i].id === currentId){
+        arr[i].text = $("detailText").value;
+        arr[i].summary = $("detailSummary").value;
+        arr[i].agreements = $("detailAgreements").value;
+        break;
+      }
+    }
+    saveMeetings(arr); renderList();
+    toastMsg("Cambios guardados ✓");
+  });
+  $("btnDetailCopy").addEventListener("click", function(){
+    var m = currentDetailMeeting(); if(!m) return;
+    m.text = $("detailText").value; m.summary = $("detailSummary").value; m.agreements = $("detailAgreements").value;
+    copyText(buildFullText(m), "Reunión completa copiada ✓");
+  });
+  $("btnDetailDownload").addEventListener("click", function(){
+    var m = currentDetailMeeting(); if(!m) return;
+    m.text = $("detailText").value; m.summary = $("detailSummary").value; m.agreements = $("detailAgreements").value;
+    downloadMeeting(m);
+  });
+  $("btnDetailClose").addEventListener("click", closeDetail);
+
+  // ---------- Init ----------
+  if(!SR){
+    showWarn("<strong>Aviso:</strong> este navegador no incluye reconocimiento de voz en vivo. Para transcribir, abre esta página en <strong>Chrome</strong> o <strong>Edge</strong>. Tus reuniones guardadas sí se pueden ver, copiar y descargar desde aquí.");
+  }
+  renderLive("");
+  renderList();
+  updateSaveButtons();
+})();
+</script>
+</body>
+</html>
